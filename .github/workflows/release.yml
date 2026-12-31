@@ -4,19 +4,35 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # With the version blank it only logs in to nuget.org and stops, so the credentials can be tried before a tag.
+  # That has to happen in this file: nuget.org's policy names the workflow by its file name.
   workflow_dispatch:
     inputs:
       version:
-        description: 'NuGet version (e.g. 2026.2.429)'
-        required: true
+        description: 'NuGet version (e.g. 2026.2.429). Leave blank to only try the login.'
+        required: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # For nuget.org's trusted publishing: each run gets a key of its own that soon expires, so none is stored here.
+      id-token: write
+    env:
+      # A variable, not a secret: it is a public profile name, and a masked one would hide a wrong value in the log.
+      NUGET_USER: ${{ vars.NUGET_USER }}
+      RELEASING: ${{ github.event_name == 'push' || inputs.version != '' }}
     steps:
+      - name: Refuse to run without NUGET_USER
+        if: env.NUGET_USER == ''
+        run: |
+          echo "::error::The repository variable NUGET_USER is not set, so nothing could be published."
+          exit 1
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # needed for EmbedUntrackedSources
@@ -27,6 +43,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Resolve version and tag
+        if: env.RELEASING == 'true'
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "VERSION=${{ inputs.version }}" >> $GITHUB_ENV
@@ -37,12 +54,15 @@ jobs:
           fi
 
       - name: Restore
+        if: env.RELEASING == 'true'
         run: dotnet restore
 
       - name: Build
+        if: env.RELEASING == 'true'
         run: dotnet build --configuration Release --no-restore --nologo /p:Version=${{ env.VERSION }}
 
       - name: Test
+        if: env.RELEASING == 'true'
         run: >
           dotnet test --configuration Release --no-build
           --collect:"XPlat Code Coverage"
@@ -51,6 +71,7 @@ jobs:
           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
 
       - name: Pack
+        if: env.RELEASING == 'true'
         run: >
           dotnet pack src/KubernetesClient.StrategicPatch/KubernetesClient.StrategicPatch.csproj
           --configuration Release --no-build --nologo
@@ -58,15 +79,24 @@ jobs:
           --output ./artifacts
 
       - name: Upload artifacts
+        if: env.RELEASING == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: nupkg-${{ env.VERSION }}
           path: ./artifacts/*.nupkg
 
+      # Right before the push, because the key it returns is short-lived.
+      - name: NuGet login (trusted publishing)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push to NuGet.org
+        if: env.RELEASING == 'true'
         run: >
-          dotnet nuget push ./artifacts/*.nupkg
-          --api-key ${{ secrets.NUGET_API_KEY }}
+          dotnet nuget push ./artifacts/KubernetesClient.StrategicPatch.${{ env.VERSION }}.nupkg
+          --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
           --source https://api.nuget.org/v3/index.json
           --skip-duplicate
 

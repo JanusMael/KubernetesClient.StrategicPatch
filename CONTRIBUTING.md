@@ -55,9 +55,17 @@ Use the [feature request issue template](https://github.com/JanusMael/Kubernetes
 
 ## NuGet publish
 
-Publishing to NuGet.org is gated on the maintainer configuring the
-`NUGET_API_KEY` secret in the repository. The release workflow already contains
-the commented-out publish step — no code change is needed to enable it.
+Pushing a tag `vYYYY.Q.MMDD` runs `.github/workflows/release.yml`, which builds,
+tests, packs, and publishes to NuGet.org through
+[trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
+No API key is stored. It needs two things, both the maintainer's:
+
+- a trusted publishing policy on NuGet.org for this repository and the workflow
+  file `release.yml`, which covers `KubernetesClient.StrategicPatch`;
+- the repository variable `NUGET_USER`, the NuGet.org profile name that owns it.
+
+Run the workflow by hand with the version left blank to try the login without
+publishing anything.
 
 ## License
 

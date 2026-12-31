@@ -75,6 +75,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Releases publish through NuGet.org's trusted publishing, in place of a stored
+  API key, which had expired.
 - CI's coverage gate counts every test project's report together
   (`scripts/coverage-gate.py`). It read whichever report came first, so the same
   code passed at 89% or failed at 11%. A new test runs the source generator in
