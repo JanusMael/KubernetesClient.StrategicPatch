@@ -73,6 +73,19 @@ this project adheres to [Semantic Versioning](https://semver.org/).
   `AsyncLocal<T>` correlation tag so listeners isolate their captures
   cleanly without `[DoNotParallelize]`.
 
+### Security
+
+- YamlDotNet 17.1.0 → 18.1.2, for
+  [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h): a small
+  document with a self-referencing key ends the process of a program that calls
+  `YamlStream.Load`. `KustomizeOverlay` does not call it, and throws on such a
+  document as before. A program that uses this package gets the fixed version.
+  Two values read differently, both now as Kubernetes reads them: a block scalar
+  (`|-` and then `5`) stays a string, where it became a number, a boolean or null,
+  and a plain `1_000` is a number.
+- System.Text.Json 10.0.7 → 10.0.16 and Microsoft.SourceLink.GitHub
+  10.0.203 → 10.0.303, for their advisories. Both are used in the build alone.
+
 ### Documented
 
 - [`Plan-v3.md`](Plan-v3.md) — host-integration plan superseding Plan-v2's
