@@ -73,6 +73,13 @@ this project adheres to [Semantic Versioning](https://semver.org/).
   `AsyncLocal<T>` correlation tag so listeners isolate their captures
   cleanly without `[DoNotParallelize]`.
 
+### Fixed
+
+- CI's coverage gate counts every test project's report together
+  (`scripts/coverage-gate.py`). It read whichever report came first, so the same
+  code passed at 89% or failed at 11%. A new test runs the source generator in
+  the test process, where its coverage counts.
+
 ### Security
 
 - YamlDotNet 17.1.0 → 18.1.2, for
