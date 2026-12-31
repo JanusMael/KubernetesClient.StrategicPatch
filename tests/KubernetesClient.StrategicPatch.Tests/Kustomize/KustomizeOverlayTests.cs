@@ -141,6 +141,35 @@ public sealed class KustomizeOverlayTests
     }
 
     [TestMethod]
+    public void LoadAll_BlockScalars_StayStrings()
+    {
+        // As Kubernetes reads them: only a plain scalar may become a number, a boolean or null.
+        const string Yaml = """
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+              number: |-
+                5
+              boolean: |-
+                true
+              nothing: |-
+                null
+            """;
+        var data = KustomizeOverlay.LoadAll(Yaml)[0]["data"]!;
+        Assert.AreEqual("\"5\"", data["number"]!.ToJsonString());
+        Assert.AreEqual("\"true\"", data["boolean"]!.ToJsonString());
+        Assert.AreEqual("\"null\"", data["nothing"]!.ToJsonString());
+    }
+
+    [TestMethod]
+    public void LoadAll_PlainNumberWithUnderscores_IsANumber()
+    {
+        Assert.AreEqual("1000", KustomizeOverlay.LoadAll("a: 1_000")[0]["a"]!.ToJsonString());
+    }
+
+    [TestMethod]
     public void LoadAll_SkipsNonObjectDocuments()
     {
         const string Yaml = """
